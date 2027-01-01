@@ -1,34 +1,54 @@
-# Keil
+# =========================
+# Keil 用户配置
+# =========================
 *.uvguix.*
 *.uvopt
 *.uvoptx
 *.bak
 
-#VSCode Files
-.vscode/
-
-# Build files
+# =========================
+# Keil 编译输出目录
+# =========================
+/MDK-ARM/Main control board/
 Objects/
 Listings/
 Output/
+
+# =========================
+# Keil 编译中间文件
+# =========================
 *.o
 *.d
 *.axf
 *.hex
 *.bin
 *.map
+*.crf
+*.lst
+*.lnp
+*.dep
+*.build_log.htm
 
-# CubeMX backup
+# =========================
+# STM32CubeMX 备份文件
+# =========================
 *.ioc.backup
 
-# OS
+# =========================
+# VSCode
+# =========================
+.vscode/
+
+# =========================
+# 其他开发工具
+# =========================
+.workbuddy/
+__pycache__/
+*.pyc
+
+# =========================
+# 操作系统临时文件
+# =========================
 .DS_Store
 Thumbs.db
-
-# Python files
-*.py
-
-.workbuddy/
-
-#txt Files
-*.txt
+desktop.ini
