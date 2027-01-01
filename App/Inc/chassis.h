@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "utils.h"
+#include "FreeRTOS.h"
 
 typedef struct
 {
@@ -14,12 +15,14 @@ typedef struct
 // 小车自转半径，单位 mm
 #define CHASSIS_RADIUS_MM 120.4f
 
-
-
 // 万向平移
 void Chassis_Move(int16_t vx, int16_t vy);
 
-void Chassis_GetWheelDistance(WheelDistance_t *distance);
+// 全向运动，支持平移和自转同时进行
+void Chassis_SetVelocity(float vx, float vy, float omega);
+
+// 返回当前轮子累计路程
+BaseType_t Chassis_GetWheelDistance(WheelDistance_t *distance);
 
 // 基础运动
 void Chassis_Forward(uint16_t speed);

@@ -2,6 +2,7 @@
 #define LOCATION_H
 
 #include "main.h"
+#include "FreeRTOS.h"
 
 typedef struct
 {
@@ -12,7 +13,7 @@ typedef struct
 
 void Location_Init(uint8_t x);
 
-void Location_Update(void);
+BaseType_t Location_Update(void);
 
 Odometry_t Location_Get(void);
 

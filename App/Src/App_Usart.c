@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "gimbal.h"
+#include <stdio.h>
 
 static UsartRx_t MotorRx;
 static UsartRx_t K230Rx;
@@ -66,6 +67,7 @@ static void ParseMAll(const char *frame)
     taskEXIT_CRITICAL();
 }
 
+//获取上报的匝数
 BaseType_t Usart_GetMAll(MotorPulses_t *pulses)
 {
     BaseType_t valid;
@@ -84,7 +86,7 @@ void Usart_Init(void)
 {
     MotorRx.UsartQueue = xQueueCreate(128, sizeof(uint8_t));
     K230Rx.UsartQueue = xQueueCreate(128, sizeof(uint8_t));
-    DebugRx.UsartQueue = xQueueCreate(128,sizeof(uint8_t));
+    DebugRx.UsartQueue = xQueueCreate(128, sizeof(uint8_t));
     MotorRx.index = 0;
     K230Rx.index = 0;
     DebugRx.index = 0;
@@ -96,9 +98,81 @@ void Usart_Init(void)
     xTaskCreate(Usart_Task, "MotorUsartTask", TASK_STACK_SIZE, &DebugRx, 32, NULL);
 }
 
+static void ParseDebug(UsartRx_t *rx)
+{
+    // 仅在本分支声明 chassis.h 中的底盘接口
+    extern void Chassis_Move(int16_t vx, int16_t vy);
+    extern void Chassis_Stop(void);
+
+    const int16_t speed = 300; // mm/s
+    const int16_t diagonal = (int16_t)(speed * 0.70710678f + 0.5f);
+    int16_t vx = 0, vy = 0;
+
+    if (rx->index == 3) // $W#、$S#、$A#、$D#
+    {
+        switch (rx->buffer[1])
+        {
+        case 'W':
+            vy = speed;
+            break;
+        case 'S':
+            vy = -speed;
+            break;
+        case 'A':
+            vx = -speed;
+            break;
+        case 'D':
+            vx = speed;
+            break;
+        default:
+            break;
+        }
+    }
+    else if (rx->index == 4 &&
+             (rx->buffer[1] == 'W' || rx->buffer[1] == 'S') &&
+             (rx->buffer[2] == 'A' || rx->buffer[2] == 'D'))
+    {
+        // 上位机先发纵向键，再发横向键，斜向保持相同合速度
+        vy = (rx->buffer[1] == 'W') ? diagonal : -diagonal;
+        vx = (rx->buffer[2] == 'D') ? diagonal : -diagonal;
+    }
+
+    if (vx != 0 || vy != 0)
+    {
+        Chassis_Move(vx, vy);
+        vTaskDelay(pdMS_TO_TICKS(20));
+        Chassis_Stop();
+    }
+}
+
+static void ParseK230(UsartRx_t* rx)
+{
+
+}
+
+static void ParseFrame(UsartRx_t *rx)
+{
+    rx->buffer[rx->index] = '\0';
+
+    if (rx == &MotorRx)
+    {
+        ParseMAll((const char *)rx->buffer);
+    }
+    else if (rx == &K230Rx)
+    {
+        ParseK230(rx);
+    }
+    else if (rx == &DebugRx)
+    {
+        ParseDebug(rx);
+    }
+
+    rx->index = 0;
+}
+
 void Usart_Task(void *argument)
 {
-    UsartRx_t *rx = (UsartRx_t*)argument;
+    UsartRx_t *rx = (UsartRx_t *)argument;
     uint8_t data;
     HAL_UART_Receive_IT(rx->huart, &rx->rxdata, 1);
 
@@ -129,60 +203,13 @@ void Usart_Task(void *argument)
             // 收到帧尾
             if (data == '#')
             {
-                rx->buffer[rx->index] = '\0';
-
-                if(rx == &MotorRx)
-                {
-                    ParseMAll((const char *)rx->buffer);
-                }
-                else if(rx == &K230Rx)
-                {
-
-                }
-                else if(rx == &DebugRx)
-                {
-                    // 仅在本分支声明 chassis.h 中的底盘接口
-                    extern void Chassis_Move(int16_t vx, int16_t vy);
-                    extern void Chassis_Stop(void);
-
-                    const int16_t speed = 300;  // mm/s
-                    const int16_t diagonal = (int16_t)(speed * 0.70710678f + 0.5f);
-                    int16_t vx = 0, vy = 0;
-
-                    if (rx->index == 3)  // $W#、$S#、$A#、$D#
-                    {
-                        switch (rx->buffer[1])
-                        {
-                            case 'W': vy =  speed; break;
-                            case 'S': vy = -speed; break;
-                            case 'A': vx = -speed; break;
-                            case 'D': vx =  speed; break;
-                            default: break;
-                        }
-                    }
-                    else if (rx->index == 4 &&
-                             (rx->buffer[1] == 'W' || rx->buffer[1] == 'S') &&
-                             (rx->buffer[2] == 'A' || rx->buffer[2] == 'D'))
-                    {
-                        // 上位机先发纵向键，再发横向键，斜向保持相同合速度
-                        vy = (rx->buffer[1] == 'W') ? diagonal : -diagonal;
-                        vx = (rx->buffer[2] == 'D') ? diagonal : -diagonal;
-                    }
-
-                    if (vx != 0 || vy != 0)
-                    {
-                        Chassis_Move(vx, vy);
-                        vTaskDelay(pdMS_TO_TICKS(50));
-                        Chassis_Stop();
-                    }
-                }
-
-                rx->index = 0;
+                ParseFrame(rx);
             }
         }
     }
 }
 
+// 重写串口接收中断回调函数
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
@@ -212,4 +239,10 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 
     // 如果唤醒了更高优先级的任务，则请求任务切换
     portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+}
+
+// 把printf重定向到串口1
+int fputc(int data,FILE* f)
+{
+    HAL_UART_Transmit(&huart1,(uint8_t*)&data,1,100);
 }

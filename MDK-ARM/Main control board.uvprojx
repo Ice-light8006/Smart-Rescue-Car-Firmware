@@ -1616,6 +1616,11 @@
               <FileType>1</FileType>
               <FilePath>..\App\Src\location.c</FilePath>
             </File>
+            <File>
+              <FileName>App_Task.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\App\Src\App_Task.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
