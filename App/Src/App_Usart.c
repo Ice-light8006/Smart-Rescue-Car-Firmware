@@ -11,6 +11,7 @@ static UsartRx_t DebugRx;
 
 static MotorPulses_t motorPulses;
 static BaseType_t motorPulsesValid = pdFALSE;
+static Cube_Pos cubePos;
 
 // 读取一个以逗号结束的有符号十进制数，成功后移到下一字段
 static BaseType_t ParsePulse(const char **cursor, int32_t *pulse)
@@ -82,6 +83,11 @@ BaseType_t Usart_GetMAll(MotorPulses_t *pulses)
     return valid;
 }
 
+Cube_Pos Usart_GetCube(void)
+{
+    return cubePos;
+}
+
 void Usart_Init(void)
 {
     MotorRx.UsartQueue = xQueueCreate(128, sizeof(uint8_t));
@@ -93,6 +99,7 @@ void Usart_Init(void)
     MotorRx.huart = &huart2;
     K230Rx.huart = &huart6;
     DebugRx.huart = &huart1;
+    cubePos = (Cube_Pos){-1,-1};
     xTaskCreate(Usart_Task, "MotorUsartTask", TASK_STACK_SIZE, &MotorRx, 32, NULL);
     xTaskCreate(Usart_Task, "MotorUsartTask", TASK_STACK_SIZE, &K230Rx, 32, NULL);
     xTaskCreate(Usart_Task, "MotorUsartTask", TASK_STACK_SIZE, &DebugRx, 32, NULL);
@@ -147,7 +154,7 @@ static void ParseDebug(UsartRx_t *rx)
 
 static void ParseK230(UsartRx_t* rx)
 {
-
+    cubePos = ParseCubePos(rx->buffer);
 }
 
 static void ParseFrame(UsartRx_t *rx)
@@ -245,4 +252,5 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 int fputc(int data,FILE* f)
 {
     HAL_UART_Transmit(&huart1,(uint8_t*)&data,1,100);
+    return data;
 }

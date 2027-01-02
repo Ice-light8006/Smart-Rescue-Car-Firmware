@@ -3,8 +3,12 @@
 
 void Task_Init(void);
 
-void Location_Update_Task(void *argument);
+void Location_Task(void *argument);
 
 void Output_Task(void *argument);
+
+void Motion_Task(void* argument);
+
+void Gimbal_Task(void* argument);
 
 #endif

@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
+#include "protocol.h"
 
 #define BUFFER_SIZE 1024
 
@@ -26,6 +27,8 @@ typedef struct
 
 // 任务中读取最近一帧，尚未收到有效帧或传入空指针时返回 pdFALSE
 BaseType_t Usart_GetMAll(MotorPulses_t *pulses);
+
+Cube_Pos Usart_GetCube(void);
 
 void Usart_Init(void);
 

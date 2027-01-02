@@ -28,6 +28,18 @@ void Chassis_Move(int16_t vx, int16_t vy)
     v1 = -0.5f * vx + 0.8660254f * vy;
     v2 = -0.5f * vx - 0.8660254f * vy;
     v3 = vx;
+
+    float max_speed = fmaxf(fabs(v1), fmaxf(fabs(v2), fabs(v3)));
+
+    if (max_speed > MOTOR_SPD_MAX)
+    {
+        float scale = MOTOR_SPD_MAX / max_speed;
+
+        v1 *= scale;
+        v2 *= scale;
+        v3 *= scale;
+    }
+
     Motor_SetSpeed((int)roundf(v1), (int)roundf(v2), (int)roundf(v3));
 }
 
