@@ -26,7 +26,8 @@ void Gimbal_SetAngle(int8_t angle)
 
 void Gimbal_Forward(void)
 {
-    Gimbal_SetAngle(-30);
+    gimbal_goal = GIMBAL_ANGLE_LOOK_UP;
+    Gimbal_SetAngle(GIMBAL_ANGLE_LOOK_UP);
 }
 
 void Gimbal_SetGoal(float deg)

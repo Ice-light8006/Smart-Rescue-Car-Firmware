@@ -4,6 +4,7 @@
 #include <string.h>
 #include "gimbal.h"
 #include <stdio.h>
+#include "servo.h"
 
 static UsartRx_t MotorRx;
 static UsartRx_t K230Rx;
@@ -12,6 +13,8 @@ static UsartRx_t DebugRx;
 static MotorPulses_t motorPulses;
 static BaseType_t motorPulsesValid = pdFALSE;
 static Cube_Pos cubePos;
+
+extern int receive;
 
 // 读取一个以逗号结束的有符号十进制数，成功后移到下一字段
 static BaseType_t ParsePulse(const char **cursor, int32_t *pulse)
@@ -107,54 +110,14 @@ void Usart_Init(void)
 
 static void ParseDebug(UsartRx_t *rx)
 {
-    // 仅在本分支声明 chassis.h 中的底盘接口
-    extern void Chassis_Move(int16_t vx, int16_t vy);
-    extern void Chassis_Stop(void);
-
-    const int16_t speed = 300; // mm/s
-    const int16_t diagonal = (int16_t)(speed * 0.70710678f + 0.5f);
-    int16_t vx = 0, vy = 0;
-
-    if (rx->index == 3) // $W#、$S#、$A#、$D#
-    {
-        switch (rx->buffer[1])
-        {
-        case 'W':
-            vy = speed;
-            break;
-        case 'S':
-            vy = -speed;
-            break;
-        case 'A':
-            vx = -speed;
-            break;
-        case 'D':
-            vx = speed;
-            break;
-        default:
-            break;
-        }
-    }
-    else if (rx->index == 4 &&
-             (rx->buffer[1] == 'W' || rx->buffer[1] == 'S') &&
-             (rx->buffer[2] == 'A' || rx->buffer[2] == 'D'))
-    {
-        // 上位机先发纵向键，再发横向键，斜向保持相同合速度
-        vy = (rx->buffer[1] == 'W') ? diagonal : -diagonal;
-        vx = (rx->buffer[2] == 'D') ? diagonal : -diagonal;
-    }
-
-    if (vx != 0 || vy != 0)
-    {
-        Chassis_Move(vx, vy);
-        vTaskDelay(pdMS_TO_TICKS(20));
-        Chassis_Stop();
-    }
+    int deg = atoi(rx->buffer+1);
+    Servo_SetAngle(K230_SERVO,deg);
 }
 
 static void ParseK230(UsartRx_t* rx)
 {
-    cubePos = ParseCubePos(rx->buffer);
+    cubePos = ParseCubePos((char*)rx->buffer);
+    receive = 1;
 }
 
 static void ParseFrame(UsartRx_t *rx)
